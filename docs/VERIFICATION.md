@@ -16,6 +16,8 @@ The backend suite covers model comparison, FEFO, protected surplus, route constr
 
 The Docker browser smoke test signed in to the Compose deployment and verified the 25-facility dashboard, 100 medicine SKUs, and the four-day Aarogyam stockout prediction.
 
+The GitHub Actions browser job pins Ubuntu 24.04 to match the Chromium dependencies provided by Playwright 1.58.2. The backend jobs use the current GitHub Ubuntu image.
+
 ## Seeded local HTTP benchmark
 
 The Windows SQLite database used seed 42 and contained 25 facilities, 100 medicine SKUs, 20 suppliers, 2,940 batches, 214,620 consumption records, and 105,840 forecast rows. A loopback HTTP client reused one connection and sampled each endpoint 35 times after a warm-up request. Times below are milliseconds.
