@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: mediflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediflow}
+      POSTGRES_DB: mediflow
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediflow -d mediflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://mediflow:${POSTGRES_PASSWORD:-mediflow}@db:5432/mediflow}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SEED_SYNTHETIC_DATA: ${SEED_SYNTHETIC_DATA:-false}
+      DEMO_SEED: ${DEMO_SEED:-42}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-MediFlowDemo!42}
+      MEDIFLOW_AS_OF: ${MEDIFLOW_AS_OF:-}
+      JWT_SECRET: ${JWT_SECRET:-local-demo-jwt-signing-key-change-me-871b}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      SCHEDULE_HOURS: ${SCHEDULE_HOURS:-24}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+    volumes:
+      - models:/models
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10m
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+        NEXT_PUBLIC_DEMO_MODE: ${DEMO_MODE:-true}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  postgres:
+  models:

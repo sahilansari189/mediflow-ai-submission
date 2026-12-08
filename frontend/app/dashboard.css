@@ -1,0 +1,59 @@
+.health-banner { display: flex; justify-content: space-between; align-items: center; min-height: 151px; overflow: hidden; isolation: isolate; position: relative; gap: 20px; border-radius: 13px; background: #103c42; color: #effbfa; padding: 23px 28px; }
+.health-banner::before,.health-banner::after { content: ""; z-index: -1; position: absolute; pointer-events: none; }
+.health-banner::before { inset: 0 0 0 45%; background-image: linear-gradient(#8bd6cd17 1px,transparent 1px),linear-gradient(90deg,#8bd6cd17 1px,transparent 1px); background-size: 20px 20px; mask-image: linear-gradient(90deg,transparent,#000); }
+.health-banner::after { width: 520px; height: 520px; border-radius: 50%; border: 1px solid #85e6d529; right: -155px; top: -180px; box-shadow: 0 0 0 23px #85e6d50e,0 0 0 50px #85e6d50a,0 0 0 77px #85e6d506; }
+.health-tag { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #93e5d5; font-weight: 750; letter-spacing: 1.15px; }
+.health-copy h2 { font-size: clamp(20px, 2.25vw, 30px); letter-spacing: -.75px; margin-top: 7px; line-height: 1.15; font-weight: 750; }
+.health-copy p { font-size: 13px; color: #c3dedc; margin-top: 6px; }
+.banner-link { display: inline-flex; gap: 7px; color: #91efdc; font-size: 12px; font-weight: 700; margin-top: 12px; align-items: center; }
+.banner-link:hover,.text-link:hover { text-decoration: underline; }
+.health-score { display: flex; align-items: center; gap: 14px; color: #eafaf7; min-width: 190px; }
+.health-score > div:last-child > span { display: block; margin-top: 5px; color: #b7ddda; font-size: 11px; }
+.health-score > div:last-child > span i,.live-dot { display: inline-block; height: 6px; width: 6px; border-radius: 50%; background: #36ba9f; margin-right: 4px; }
+.score-ring { width: 77px; height: 77px; background: conic-gradient(#59dfc3 calc(var(--score) * 1%), #436568 0); border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; }
+.score-ring > div { border-radius: 50%; height: 66px; width: 66px; background: #153f44; display: grid; place-content: center; text-align: center; }
+.score-ring strong { font-size: 25px; line-height: 25px; letter-spacing: -.75px; }.score-ring small { color: #b5d4d1; font-size: 9px; margin-top: 2px; }
+.section-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: -6px; }
+.section-label h2 { font-size: 17px; font-weight: 720; letter-spacing: -.35px; }.section-label > span { color: var(--muted); font-size: 11.5px; }
+.metrics-grid { display: grid; gap: 11px; grid-template-columns: repeat(20,minmax(0,1fr)); }
+.metrics-grid .metric { grid-column: span 4; }
+.metrics-grid .metric:nth-child(n+6) { grid-column: span 5; }
+.metric { display: grid; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 12px 13px; box-shadow: var(--shadow); min-width: 0; transition: border-color .12s,transform .12s; }
+.metric:hover { border-color: #6cbcac; transform: translateY(-1px); }
+.metric > div:first-child { display: flex; align-items: center; justify-content: space-between; }
+.metric-icon { display: grid; width: 34px; height: 34px; border-radius: 9px; place-items: center; flex: 0 0 auto; }
+.icon-teal { color: #08796a; background: #e0f4ee; }.icon-blue { color: #4266a2; background: #eaf1fc; }
+.icon-orange { color: #995311; background: #fff0df; }.icon-red { color: #ae4044; background: #fdebec; }.metric-arrow { color: #7890a1; }
+.metric p { margin-top: 8px; color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.metric > strong { margin: 3px 0; font-size: clamp(19px,2.2vw,27px); line-height: 1.07; letter-spacing: -.85px; overflow-wrap: anywhere; }
+.metric small { color: var(--muted); font-size: 10.5px; }
+.dashboard-grid,.dashboard-halves { display: grid; grid-template-columns: minmax(0,1.62fr) minmax(0,1fr); gap: 16px; min-width: 0; }
+.dashboard-halves { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.chart { margin: 0 13px 10px; min-width: 0; }
+.chart-key { display: flex; flex-wrap: wrap; gap: 13px; align-items: center; margin: 0 20px 3px; font-size: 11px; color: var(--muted); }
+.chart-key span,.risk-legend span,.map-legend span { display: flex; align-items: center; gap: 6px; }
+.chart-key i,.risk-legend i,.map-legend i { height: 8px; width: 8px; border-radius: 50%; display: inline-block; }
+.risk-body { display: flex; align-items: center; justify-content: center; gap: 13px; padding: 10px 15px 24px; min-height: 230px; }
+.donut { position: relative; flex: 0 1 174px; min-width: 128px; height: 173px; }
+.donut-label { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; pointer-events: none; }
+.donut-label strong { font-size: 24px; letter-spacing: -.55px; }.donut-label span { color: var(--muted); font-size: 10px; }
+.risk-legend { display: grid; gap: 9px; flex: 1 1 110px; max-width: 150px; min-width: 91px; }
+.risk-legend > div { display: flex; justify-content: space-between; gap: 7px; color: var(--muted); font-size: 11.5px; }.risk-legend strong { color: var(--ink); }
+.heatmap { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: 0 15px 17px; gap: 6px; }
+.heatmap a { border-radius: 5px; padding: 7px 5px; color: #092629; font-weight: 700; font-size: 10px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; text-align: center; }
+.heatmap a:hover { filter: brightness(1.13); }
+.callout-list { padding: 0 15px 13px; }
+.callout-list > a { display: flex; align-items: center; gap: 9px; min-width: 0; border-top: 1px solid var(--line); padding: 9px 0; }
+.callout-list > a > svg { color: var(--accent); flex: 0 0 auto; }.callout-list > a > div { min-width: 0; flex: 1; }
+.callout-list strong,.callout-list span { display: block; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.callout-list strong { color: var(--ink); font-size: 12px; }
+@media (max-width:1130px) {
+  .metrics-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .metrics-grid .metric:nth-child(n) { grid-column: span 1; }
+}
+@media (max-width:630px) {
+  .health-banner { padding: 15px 12px; min-height: 134px; gap: 7px; }
+  .health-score { min-width: auto; }.health-score > div:last-child { display: none; }
+  .score-ring { width: 57px; height: 57px; }.score-ring > div { width: 48px; height: 48px; }.score-ring strong { font-size: 19px; line-height: 20px; }
+  .metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }.dashboard-grid,.dashboard-halves { grid-template-columns: minmax(0,1fr); }
+}
