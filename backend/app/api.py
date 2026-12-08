@@ -1,68 +1,35 @@
-import re
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal
-from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import distinct, func, select
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 
-from . import copilot, forecasting, operations, queries, simulation
-from .auth import (ADMIN, ANALYST, FACILITY, PROCUREMENT, ROLES, VIEWER, allow, current, passwords, profile,
-                   scope, session, token, verify)
-from .db import (Accuracy, Alert, Audit, Batch, Consumption, DAY, Facility, Forecast, Medicine, Proposal, Procurement,
+from . import copilot, forecasting, jobs, operations, queries, simulation
+from .auth import ADMIN, ANALYST, FACILITY, PROCUREMENT, ROLES, allow, profile, scope
+from .auth import AuthenticatedUser as UserDep
+from .auth import DatabaseSession as DB
+from .db import (Accuracy, Alert, Audit, Consumption, DAY, Facility, Forecast, Medicine, Proposal, Procurement,
                  Session, Setting, Simulation, Stockout, Supplier, Transaction, User, acquire_write_lock, record, serialize)
 from .planning import refresh
 from .policy import Policy, policy
+from .session_api import router as session_router
 
 router = APIRouter()
-UserDep = Annotated[User, Depends(current)]
-DB = Annotated[Session, Depends(session)]
+router.include_router(session_router)
 Limit = Annotated[int, Query(ge=1, le=250)]
 Offset = Annotated[int, Query(ge=0)]
 Risk = Literal["Critical", "High", "Medium", "Low", "Healthy"]
 overview_cache = {}
 cache_guard = Lock()
-jobs = {}
-jobs_guard = Lock()
-worker = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mediflow")
-DUMMY_HASH = passwords.hash("verification-placeholder-for-unknown-accounts")
 
 
 def invalidate():
     with cache_guard:
         overview_cache.clear()
-
-
-def job(user, kind, function, *args):
-    with jobs_guard:
-        pending = [j for j in jobs.values() if j["status"] in ("running", "queued")]
-        if len(pending) >= 8 or kind != "simulation" and any(j["kind"] == kind for j in pending):
-            raise HTTPException(409, f"A {kind} job is already running or the queue is full")
-        if len(jobs) >= 200:
-            old = next((k for k, j in jobs.items() if j["status"] in ("completed", "failed")), None)
-            if old:
-                del jobs[old]
-        identifier = uuid4().hex
-        jobs[identifier] = {"id": identifier, "owner": user.id, "kind": kind, "status": "queued"}
-    def execute():
-        import logging
-        with jobs_guard:
-            jobs[identifier]["status"] = "running"
-        try:
-            result = function(*args)
-            with jobs_guard:
-                jobs[identifier].update(status="completed", result=result)
-        except Exception:
-            logging.getLogger(__name__).exception("Background job failed: %s", kind)
-            with jobs_guard:
-                jobs[identifier].update(status="failed", message="The job failed. See server logs for details.")
-    worker.submit(execute)
-    return {"id": identifier, "status": "queued"}
 
 
 def run_forecast(facility_id, medicine_id):
@@ -87,17 +54,6 @@ def run_simulation(owner, params):
         db.add(saved)
         db.flush()
         return {"result_id": saved.id}
-
-
-class Credentials(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: str = Field(min_length=5, max_length=240, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-    password: str = Field(min_length=8, max_length=128)
-
-
-class Registration(Credentials):
-    name: str = Field(min_length=2, max_length=120)
-    password: str = Field(min_length=12, max_length=128)
 
 
 class CsvPayload(BaseModel):
@@ -127,33 +83,6 @@ class SupplierUpdate(BaseModel):
     transportation_cost: float = Field(ge=0, le=1000000)
     reliability_score: float = Field(gt=0, le=1)
     cold_chain_supported: bool
-
-
-@router.post("/auth/login")
-def login(payload: Credentials, db: DB):
-    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
-    if not verify(payload.password, user.password_hash if user else DUMMY_HASH) or not user:
-        raise HTTPException(401, "Incorrect email or password")
-    return {"access_token": token(user), "token_type": "bearer", "user": profile(user)}
-
-
-@router.post("/auth/register", status_code=201)
-def register(payload: Registration, db: DB, actor: UserDep):
-    allow(actor, ADMIN)
-    email = payload.email.strip().lower()
-    if db.scalar(select(User.id).where(User.email == email)):
-        raise HTTPException(409, "Email already registered")
-    user = User(name=payload.name.strip(), email=email, password_hash=passwords.hash(payload.password), role=VIEWER)
-    db.add(user)
-    db.flush()
-    record(db, actor, "register", "user", user.id, after=profile(user))
-    db.commit()
-    return profile(user)
-
-
-@router.get("/auth/me")
-def me(user: UserDep):
-    return profile(user)
 
 
 @router.get("/dashboard/overview")
@@ -260,7 +189,7 @@ def transactions(db: DB, user: UserDep, facility_id: int | None = None, batch_id
 @router.post("/forecasts/generate", status_code=202)
 def generate_forecast(db: DB, user: UserDep, facility_id: int | None = None, medicine_id: int | None = None):
     allow(user, ADMIN, ANALYST, FACILITY)
-    return job(user, "forecast", run_forecast, scope(user, facility_id), medicine_id)
+    return jobs.enqueue(user.id, "forecast", run_forecast, scope(user, facility_id), medicine_id)
 
 
 @router.get("/forecasts")
@@ -307,7 +236,7 @@ def expiry(db: DB, user: UserDep, facility_id: int | None = None, medicine_id: i
 @router.post("/redistribution/optimize", status_code=202)
 def run_optimization(user: UserDep, submit: bool = True):
     allow(user, ADMIN, ANALYST)
-    return job(user, "optimization", run_planning, submit)
+    return jobs.enqueue(user.id, "optimization", run_planning, submit)
 
 
 @router.get("/redistribution/proposals")
@@ -359,7 +288,7 @@ def generate_procurement(user: UserDep):
             result = refresh(db, reoptimize=False)
         invalidate()
         return result
-    return job(user, "procurement", update)
+    return jobs.enqueue(user.id, "procurement", update)
 
 
 @router.get("/procurement/recommendations")
@@ -401,7 +330,7 @@ def simulation_start(payload: simulation.Scenario, db: DB, user: UserDep):
         operations.require(db, Facility, payload.facility_id)
     params = simulation.Scenario.model_validate({"demand_increase": 0, **simulation.PRESETS[payload.scenario][1],
                                                   **payload.model_dump(exclude_unset=True)})
-    return job(user, "simulation", run_simulation, user.id, params)
+    return jobs.enqueue(user.id, "simulation", run_simulation, user.id, params)
 
 
 @router.get("/simulation/history")
@@ -420,11 +349,7 @@ def simulation_result(simulation_id: int, db: DB, user: UserDep):
 
 @router.get("/jobs/{identifier}")
 def status(identifier: str, user: UserDep):
-    with jobs_guard:
-        saved = jobs.get(identifier)
-        if not saved or saved["owner"] != user.id:
-            raise HTTPException(404, "Job is unavailable")
-        return {key: value for key, value in saved.items() if key != "owner"}
+    return jobs.get_status(identifier, user.id)
 
 
 def report_query(kind, f):

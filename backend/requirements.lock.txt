@@ -69,7 +69,7 @@ numpy==2.2.6
     #   xgboost-cpu
 nvidia-nccl-cu12==2.32.7 ; platform_machine != 'x86_64' and sys_platform == 'linux'
     # via xgboost
-ortools==9.14.6206
+ortools==9.15.6755
     # via -r backend/requirements.txt
 packaging==26.4
     # via
@@ -85,8 +85,10 @@ patsy==1.0.3
     # via statsmodels
 pluggy==1.7.0
     # via pytest
-protobuf==6.31.1
-    # via ortools
+protobuf==6.33.6
+    # via
+    #   -r backend/requirements.txt
+    #   ortools
 psycopg==3.3.3
     # via -r backend/requirements.txt
 psycopg-binary==3.3.3 ; implementation_name != 'pypy'
@@ -101,9 +103,9 @@ pydantic-core==2.41.5
     # via pydantic
 pygments==2.21.0
     # via pytest
-pyjwt==2.12.0
+pyjwt==2.15.1
     # via -r backend/requirements.txt
-pytest==9.0.2
+pytest==9.0.3
     # via -r backend/requirements.txt
 python-dateutil==4.0.0
     # via pandas

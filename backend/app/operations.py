@@ -11,7 +11,7 @@ from .auth import ADMIN, FACILITY, INVENTORY, allow, scope
 from .db import Batch, DAY, Facility, GOOD, Medicine, Proposal, Route, Supplier, Transaction, acquire_write_lock, record
 from .planning import can_route, donor_surplus, refresh
 from .policy import policy as read_policy
-from .projection import Lot, Snapshot
+from .projection import Snapshot
 
 
 class Adjustment(BaseModel):
@@ -79,13 +79,14 @@ def import_csv(db, user, content):
     allow(user, ADMIN, FACILITY, INVENTORY)
     reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")))
     input_rows = []
+    index = 1
     try:
         for index, data in enumerate(reader, start=2):
             if index > 1001:
                 raise HTTPException(422, "CSV imports support up to 1,000 rows")
             input_rows.append(BatchRow.model_validate({k: v for k, v in data.items() if v not in ("", None)}))
     except (ValidationError, csv.Error) as error:
-        raise HTTPException(422, f"Invalid CSV row {index}: {error}") from error
+        raise HTTPException(422, f"Invalid CSV row {index}. Check the column names and field values.") from error
     if not input_rows:
         raise HTTPException(422, "CSV contains no inventory records")
     acquire_write_lock(db)

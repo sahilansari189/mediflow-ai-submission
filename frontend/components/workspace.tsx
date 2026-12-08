@@ -32,14 +32,13 @@ const groups = [
   ]},
 ];
 const pages = groups.flatMap(g => g.items);
-const sessionKey = "mediflow-session";
 
 function Brand() {
   return <div className="brand"><span className="brand-mark"><Activity size={23} strokeWidth={2.6}/></span>
     <span><strong>MediFlow<span> AI</span></strong><small>SUPPLY INTELLIGENCE</small></span></div>;
 }
 
-function SignIn({ onLogin }: { onLogin: (token: string, user: User) => void }) {
+function SignIn({ onLogin }: { onLogin: (user: User) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,8 +47,9 @@ function SignIn({ onLogin }: { onLogin: (token: string, user: User) => void }) {
     setBusy(true);
     setError("");
     try {
-      const data = await request<{ access_token: string; user: User }>("/auth/login", "", "POST", { email: address, password: credential });
-      onLogin(data.access_token, data.user);
+      const user = await request<User>("/auth/session", "POST", { email: address, password: credential });
+      setPassword("");
+      onLogin(user);
     } catch (error) {
       setError(error instanceof TypeError ? "The MediFlow API is unreachable. Start the backend and try again." : (error as Error).message);
     } finally { setBusy(false); }
@@ -145,7 +145,7 @@ function Shell({ user, logOut }: { user: User; logOut: () => void }) {
 
 export function Workspace() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }));
-  const [auth, setAuth] = useState<{token: string; user: User}>();
+  const [user, setUser] = useState<User>();
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<{text: string; error: boolean}>();
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -153,22 +153,24 @@ export function Workspace() {
     setNotice({ text: message, error }); clearTimeout(timeout.current);
     timeout.current = setTimeout(() => setNotice(undefined), 4700);
   }
-  function signOut() {
-    sessionStorage.removeItem(sessionKey);
-    if (auth) sessionStorage.removeItem(`mediflow-copilot-${auth.user.id}`);
-    client.clear(); setAuth(undefined); document.documentElement.classList.remove("dark");
+  async function signOut() {
+    try {
+      await request<void>("/auth/session", "DELETE");
+      if (user) sessionStorage.removeItem(`mediflow-copilot-${user.id}`);
+      client.clear(); setUser(undefined); document.documentElement.classList.remove("dark");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Sign-out failed. Try again.", true);
+    }
   }
   useEffect(() => {
-    const token = sessionStorage.getItem(sessionKey);
-    if (!token) { setReady(true); return; }
-    request<User>("/auth/me", token).then(user => setAuth({ token, user })).catch(error => {
-      if (error instanceof ApiError && error.status === 401) sessionStorage.removeItem(sessionKey);
+    sessionStorage.removeItem("mediflow-session");
+    request<User>("/auth/me").then(setUser).catch(error => {
+      if (!(error instanceof ApiError && error.status === 401)) toast("Could not restore your session. Try signing in.", true);
     }).finally(() => setReady(true));
   }, []);
   return <QueryClientProvider client={client}>
-    {!ready ? <div className="splash"><Brand/><Loading/></div> : !auth ? <SignIn onLogin={(token, user) => {
-      sessionStorage.setItem(sessionKey, token); setAuth({ token, user });
-    }}/> : <WorkspaceContext.Provider value={{ ...auth, toast }}><Shell user={auth.user} logOut={signOut}/></WorkspaceContext.Provider>}
+    {!ready ? <div className="splash"><Brand/><Loading/></div> : !user ? <SignIn onLogin={setUser}/>
+      : <WorkspaceContext.Provider value={{ user, toast }}><Shell user={user} logOut={() => void signOut()}/></WorkspaceContext.Provider>}
     {notice && <div className={cn("toast", notice.error && "toast-error")} role={notice.error ? "alert" : "status"}>
       {notice.error ? <X size={18}/> : <CircleCheck size={18}/>}<span>{notice.text}</span><button aria-label="Dismiss notification" onClick={() => setNotice(undefined)}><X size={17}/></button>
     </div>}

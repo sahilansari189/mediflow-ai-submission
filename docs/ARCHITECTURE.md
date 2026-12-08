@@ -2,7 +2,11 @@
 
 ## Components and data flow
 
-The Next.js App Router UI uses TanStack Query for authenticated reads and job status, Recharts for time series, and Leaflet for estimated network routes. The database is authoritative for all figures. JWT access grants carry a user identifier. The API reloads permissions and scope from the database.
+The Next.js App Router UI uses TanStack Query for authenticated reads and job status, Recharts for time series, and Leaflet for estimated network routes. The database is authoritative for all figures. The API reloads permissions and facility assignments from the database for each authenticated request.
+
+The browser receives an HttpOnly, SameSite=Strict session cookie. Hosted mode also requires HTTPS and uses a host-only cookie with the `__Host-` prefix. Session creation, sign-out, and cookie-authenticated writes require the MediFlow request header. Cross-origin browser requests are limited to explicitly configured origins. API clients can use a bearer token issued by `/api/v1/auth/login`. Demo runs use a generated signing key when no dedicated key is configured.
+
+The API caps request bodies at 8 MiB before JSON parsing. Database diagnostics omit bound parameter values. The frontend sets framing, content-type, referrer, and browser permission headers.
 
 The FastAPI modular monolith uses SQLAlchemy, Alembic, PostgreSQL, and SQLite. Database constraints protect batch balances and identities. Inventory mutations, the transfer lifecycle, and their audit entries share a transaction. A locked policy row serializes inventory mutations across API workers. Approval reserves donor units, dispatch deducts and marks the proposal in transit, receipt creates recipient stock, and completion refreshes forecasts' inventory projections and optimization. Repeat completion requests preserve balances. Supplier and route data are synthetic, and only transfers and purchases inside the digital twin can be simulated.
 

@@ -4,19 +4,21 @@
 
 | Check | Result |
 | --- | --- |
-| Backend unit and integration suite on SQLite | 13 passed |
-| Same suite on PostgreSQL 18.6 | 13 passed |
+| Backend unit and integration suite on SQLite | 15 tests |
+| Same suite on PostgreSQL 18.6 | 15 tests |
 | Next.js production build and TypeScript | Passed |
 | Playwright desktop and mobile workflows on Chrome | 2 passed |
 | npm dependency audit during installation | 0 vulnerabilities reported |
 | Docker Compose first boot with PostgreSQL | Passed |
 | Browser smoke test against the running Docker stack | Passed |
 
-The backend suite covers model comparison, FEFO, protected surplus, route constraints, authentication and facility scope, CSV rollback, the forecast job, concurrent duplicate approval, dispatch and receipt accounting, repeated completion, simulation isolation, copilot provider failure, and authorization of follow-up context. Playwright covers the shortage-to-transfer walkthrough, simulation and its CSV export, contextual copilot evidence, mobile navigation, and dark mode.
+The backend suite covers model comparison, FEFO, protected surplus, route constraints, authentication and facility scope, CSV rollback, the forecast job, concurrent duplicate approval, dispatch and receipt accounting, repeated completion, simulation isolation, copilot provider failure, authorization of follow-up context, browser session and cross-site request controls, and API body limits. Playwright exercises browser sign-in and sign-out, the shortage-to-transfer walkthrough, simulation and CSV export, contextual copilot evidence, mobile navigation, and dark mode.
 
 The Docker browser smoke test signed in to the Compose deployment and verified the 25-facility dashboard, 100 medicine SKUs, and the four-day Aarogyam stockout prediction.
 
 The GitHub Actions browser job pins Ubuntu 24.04 to match the Chromium dependencies provided by Playwright 1.58.2. The backend jobs use the current GitHub Ubuntu image.
+
+GitHub Actions checks both dependency lockfiles for published advisories using pip-audit and npm audit. The Python audit covers packages selected for the CI platform. The npm check fails on high or critical advisories.
 
 ## Seeded local HTTP benchmark
 

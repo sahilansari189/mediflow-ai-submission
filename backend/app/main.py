@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .api import router
 from .db import Session, engine
+from .request_limits import LimitApiBody
 
 
 def initialize_deployment(app):
@@ -52,8 +53,13 @@ async def lifespan(app):
 
 app = FastAPI(title="MediFlow AI", version="1.0.0", lifespan=lifespan)
 app.state.initialization = "ready"
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","),
-                   allow_methods=["GET", "POST", "PATCH", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(LimitApiBody)
+cors_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if origin.strip()]
+if "*" in cors_origins:
+    raise RuntimeError("CORS_ORIGINS must list explicit origins for browser sessions")
+app.add_middleware(CORSMiddleware, allow_origins=cors_origins,
+                   allow_credentials=True, allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+                   allow_headers=["Authorization", "Content-Type", "X-MediFlow-Request"])
 app.include_router(router, prefix="/api/v1")
 rates = defaultdict(deque)
 guard = Lock()
@@ -65,8 +71,11 @@ async def rate_and_timing(request: Request, call_next):
     if path.startswith("/api/") and request.method != "OPTIONS" and app.state.initialization != "ready":
         message = ("The synthetic dataset and forecasts are being initialized. Try again shortly."
                    if app.state.initialization == "initializing" else "Initialization failed. See the API service logs.")
-        return JSONResponse({"error": {"code": "initialization_pending", "message": message}}, status_code=503)
-    is_sensitive = "auth/login" in path or "auth/register" in path
+        return JSONResponse({"error": {"code": "initialization_pending", "message": message}}, status_code=503,
+                            headers={"Cache-Control": "no-store"})
+    is_sensitive = request.method == "POST" and path.rstrip("/") in {
+        "/api/v1/auth/login", "/api/v1/auth/session", "/api/v1/auth/register",
+    }
     if request.method != "OPTIONS":
         timestamp = monotonic()
         bucket = (request.client.host if request.client else "unknown", "auth" if is_sensitive else "general")

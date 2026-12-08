@@ -93,21 +93,21 @@ export function DataTable({ path, columns, page, setPage, onRow, selected }: {
 }
 
 function DownloadButton({ kind, facility, simulation }: { kind: string; facility?: string; simulation?: number }) {
-  const { token, toast } = useWorkspace();
+  const { toast } = useWorkspace();
   return <Button onClick={() => download("/reports/export" + params({ kind, facility_id: facility, simulation_id: simulation }),
-    token, `mediflow-${kind}.csv`).catch(err => toast(err.message, true))}><Download size={16}/> Export CSV</Button>;
+    `mediflow-${kind}.csv`).catch(err => toast(err.message, true))}><Download size={16}/> Export CSV</Button>;
 }
 export { DownloadButton };
 
 export function JobButton({ path, children }: { path: string; children: ReactNode }) {
-  const { token, toast } = useWorkspace();
+  const { toast } = useWorkspace();
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   async function run() {
     setBusy(true);
     try {
-      const result = await request<Job>(path, token, "POST");
-      await waitForJob(result.id, token);
+      const result = await request<Job>(path, "POST");
+      await waitForJob(result.id);
       await cache.invalidateQueries();
       toast("Recalculation complete");
     } catch (error) {
@@ -133,7 +133,7 @@ export function Inventory() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { setSearch(urlSearch); setPage(0); }, [urlSearch]);
-  const { user, token, toast } = useWorkspace();
+  const { user, toast } = useWorkspace();
   const cache = useQueryClient();
   const canWrite = ["network_admin", "inventory_manager", "facility_manager"].includes(user.role);
   const categories = [...new Set<string>(filters.medicineQuery.data?.items.map(r => r.category) ?? [])].sort();
@@ -144,7 +144,7 @@ export function Inventory() {
     if (!file) return;
     setBusy(true);
     try {
-      const result = await request<{ imported: number }>("/inventory/import", token, "POST", { content: await file.text() });
+      const result = await request<{ imported: number }>("/inventory/import", "POST", { content: await file.text() });
       await cache.invalidateQueries();
       toast(`${result.imported} batches imported`);
       setShowImport(false);
@@ -173,7 +173,7 @@ export function Inventory() {
       {canWrite && <form className="inline-form" onSubmit={async e => {
         e.preventDefault(); setBusy(true);
         try {
-          const updated = await request<Row>("/inventory/adjustments", token, "POST", { batch_id: selected.id, delta: Number(delta), reason });
+          const updated = await request<Row>("/inventory/adjustments", "POST", { batch_id: selected.id, delta: Number(delta), reason });
           setSelected({ ...selected, ...updated }); setDelta(""); setReason(""); toast("Inventory adjusted");
           await cache.invalidateQueries();
         } catch (error) { toast((error as Error).message, true); } finally { setBusy(false); }
@@ -256,7 +256,7 @@ export function Redistribution() {
   const [status, setStatus] = useState("pending_approval");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState("");
-  const { user, token, toast } = useWorkspace();
+  const { user, toast } = useWorkspace();
   const cache = useQueryClient();
   const query = useData<Row>(selected ? `/redistribution/proposals/${selected}` : null);
   const r = query.data;
@@ -266,8 +266,8 @@ export function Redistribution() {
     if (!r) return;
     setBusy(action);
     try {
-      const updated = await request<Row>(`/redistribution/proposals/${r.id}/${action}`, token, "POST");
-      cache.setQueryData([`/redistribution/proposals/${r.id}`, token], updated);
+      const updated = await request<Row>(`/redistribution/proposals/${r.id}/${action}`, "POST");
+      cache.setQueryData([`/redistribution/proposals/${r.id}`, user.id], updated);
       await cache.invalidateQueries();
       toast(`Transfer ${title(updated.status).toLowerCase()}`);
     } catch (error) { toast((error as Error).message, true); } finally { setBusy(""); }

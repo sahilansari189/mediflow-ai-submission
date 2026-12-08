@@ -38,6 +38,12 @@ test("shortage detection to simulated transfer receipt", async ({ page }, info) 
 
 test("simulation, evidence, reports, and mobile navigation", async ({ page }) => {
   await login(page);
+  const cookies = await page.context().cookies();
+  expect(cookies).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: "mediflow_session", httpOnly: true, sameSite: "Strict" }),
+  ]));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Command Center", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Simulation Lab" }).click();
   await page.getByRole("button", { name: "Run simulation" }).click();
   await expect(page.getByRole("heading", { name: "Demand surge · estimated outcomes" })).toBeVisible({ timeout: 45000 });
@@ -59,4 +65,7 @@ test("simulation, evidence, reports, and mobile navigation", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Reports & Analytics" })).toBeVisible();
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to MediFlow" })).toBeVisible();
 });

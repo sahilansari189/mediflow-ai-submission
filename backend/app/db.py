@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import Date, DateTime, ForeignKey, JSON, String, UniqueConstraint, CheckConstraint, create_engine, event
+from sqlalchemy import DateTime, ForeignKey, JSON, String, UniqueConstraint, CheckConstraint, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column as col, sessionmaker
 
 load_dotenv()
@@ -278,7 +278,8 @@ class Setting(Base):
     revision: Mapped[int] = col(default=0)
 
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False, "timeout": 45} if DATABASE_URL.startswith("sqlite") else {}, pool_pre_ping=True)
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False, "timeout": 45} if DATABASE_URL.startswith("sqlite") else {},
+                       pool_pre_ping=True, hide_parameters=True)
 Session = sessionmaker(engine, expire_on_commit=False)
 
 

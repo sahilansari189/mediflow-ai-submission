@@ -24,7 +24,7 @@ services:
       DEMO_SEED: ${DEMO_SEED:-42}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-MediFlowDemo!42}
       MEDIFLOW_AS_OF: ${MEDIFLOW_AS_OF:-}
-      JWT_SECRET: ${JWT_SECRET:-local-demo-jwt-signing-key-change-me-871b}
+      JWT_SECRET: ${JWT_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       SCHEDULE_HOURS: ${SCHEDULE_HOURS:-24}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
@@ -46,7 +46,7 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
         NEXT_PUBLIC_DEMO_MODE: ${DEMO_MODE:-true}
     ports:
       - "127.0.0.1:3000:3000"

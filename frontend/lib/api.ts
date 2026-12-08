@@ -1,4 +1,5 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+const localHost = typeof window !== "undefined" && window.location.hostname === "127.0.0.1" ? "127.0.0.1" : "localhost";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || `http://${localHost}:8000/api/v1`;
 
 export type Row = Record<string, any>;
 export type Page<T = Row> = { items: T[]; total: number; limit: number; offset: number };
@@ -23,20 +24,22 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
-export async function request<T>(path: string, token = "", method = "GET", body?: unknown): Promise<T> {
+export async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const headers = new Headers();
-  if (token) headers.set("Authorization", "Bearer " + token);
+  if (method !== "GET") headers.set("X-MediFlow-Request", "1");
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  const response = await fetch(API_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(API_URL + path, { method, headers, credentials: "include",
+    body: body === undefined ? undefined : JSON.stringify(body) });
   if (!response.ok) {
     const json = await response.json().catch(() => ({}));
     throw new ApiError(response.status, json.error?.message ?? response.statusText ?? "Request failed");
   }
+  if (response.status === 204) return undefined as T;
   return (response.headers.get("content-type")?.includes("text/csv") ? await response.text() : await response.json()) as T;
 }
 
-export async function download(path: string, token: string, filename: string) {
-  const csv = await request<string>(path, token);
+export async function download(path: string, filename: string) {
+  const csv = await request<string>(path);
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const anchor = document.createElement("a");
   anchor.href = url;

@@ -54,7 +54,7 @@ type Chat = {
   context?: { facility_id: number | null; medicine_id: number | null };
 };
 export function Copilot() {
-  const { token, user, toast } = useWorkspace();
+  const { user, toast } = useWorkspace();
   const key = `mediflow-copilot-${user.id}`;
   const [messages, setMessages] = useState<Chat[]>([]);
   const [question, setQuestion] = useState("");
@@ -69,7 +69,7 @@ export function Copilot() {
     setBusy(true);
     setQuestion("");
     try {
-      const answer = await request<Omit<Chat, "question">>("/ai/chat", token, "POST", {
+      const answer = await request<Omit<Chat, "question">>("/ai/chat", "POST", {
         question: value, context: messages.at(-1)?.context,
       });
       const next = [...messages, { question: value, ...answer }].slice(-20);
@@ -112,7 +112,7 @@ const controls = [
 ] as const;
 
 export function SimulationLab() {
-  const { user, token, toast } = useWorkspace();
+  const { user, toast } = useWorkspace();
   const cache = useQueryClient();
   const [preset, setPreset] = useState("demand_surge");
   const [values, setValues] = useState(controlDefaults);
@@ -128,8 +128,8 @@ export function SimulationLab() {
   async function start() {
     setBusy(true);
     try {
-      const job = await request<Job>("/simulation/run", token, "POST", { scenario: preset, ...values, facility_id: facility ? Number(facility) : null });
-      const data = await waitForJob(job.id, token);
+      const job = await request<Job>("/simulation/run", "POST", { scenario: preset, ...values, facility_id: facility ? Number(facility) : null });
+      const data = await waitForJob(job.id);
       setId(data?.result_id);
       await cache.invalidateQueries({ queryKey: ["/simulation/history"] });
       toast("Simulation completed");
@@ -222,7 +222,7 @@ const editable: Record<string, string[]> = {
 };
 const roleOptions = ["network_admin", "facility_manager", "inventory_manager", "procurement_officer", "supply_chain_analyst", "viewer"];
 export function Settings() {
-  const { user, token, toast } = useWorkspace();
+  const { user, toast } = useWorkspace();
   const cache = useQueryClient();
   const policy = useData<{policy: Row; roles: string[]; can_edit: boolean}>("/settings");
   const [draft, setDraft] = useState<Row>();
@@ -244,7 +244,7 @@ export function Settings() {
   ];
   async function save(path: string, data: Row, method = "PATCH") {
     setBusy(true);
-    try { await request(path, token, method, data); toast("Changes saved"); await cache.invalidateQueries(); return true; }
+    try { await request(path, method, data); toast("Changes saved"); await cache.invalidateQueries(); return true; }
     catch (error) { toast((error as Error).message, true); return false; }
     finally { setBusy(false); }
   }

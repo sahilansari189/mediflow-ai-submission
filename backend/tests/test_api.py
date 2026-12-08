@@ -167,3 +167,38 @@ def test_copilot_retains_scope_on_followups_and_revalidates_it(api):
                                                   "context": {"facility_id": 2, "medicine_id": 1}}).json()
     assert blocked["rows"] == blocked["evidence"] == []
     assert "assigned facility" in blocked["answer"]
+
+
+def test_browser_session_and_cross_site_request_protection(api):
+    from fastapi.testclient import TestClient
+
+    credentials = {"email": "admin@mediflow.demo", "password": "MediFlowDemo!42"}
+    browser = {"X-MediFlow-Request": "1"}
+    path = endpoint("/auth/session")
+    with TestClient(api.app, client=("browser-session-test", 50000)) as client:
+        assert client.post(path, json=credentials).status_code == 403
+        login_response = client.post(path, headers=browser, json=credentials)
+        assert login_response.status_code == 200
+        assert "access_token" not in login_response.json()
+        cookie = login_response.headers["set-cookie"].lower()
+        assert "httponly" in cookie and "samesite=strict" in cookie
+        assert login_response.headers["cache-control"] == "no-store"
+        preflight = {"Access-Control-Request-Method": "POST",
+                     "Access-Control-Request-Headers": "content-type,x-mediflow-request"}
+        trusted = client.options(path, headers={**preflight, "Origin": "http://localhost:3000"})
+        assert trusted.headers["access-control-allow-credentials"] == "true"
+        assert trusted.headers["access-control-allow-origin"] == "http://localhost:3000"
+        untrusted = client.options(path, headers={**preflight, "Origin": "https://untrusted.example"})
+        assert "access-control-allow-origin" not in untrusted.headers
+        assert client.get(endpoint("/auth/me")).json()["role"] == "network_admin"
+        question = {"question": "What is the network health score?"}
+        assert client.post(endpoint("/ai/chat"), json=question).status_code == 403
+        assert client.post(endpoint("/ai/chat"), headers=browser, json=question).status_code == 200
+        assert client.delete(path, headers=browser).status_code == 204
+        assert client.get(endpoint("/auth/me")).status_code == 401
+
+
+def test_api_body_size_limit(api):
+    oversized = api.post(endpoint("/inventory/import"), content=b" " * (8 * 1024 * 1024 + 1))
+    assert oversized.status_code == 413
+    assert oversized.json()["error"]["code"] == "request_too_large"

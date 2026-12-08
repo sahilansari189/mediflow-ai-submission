@@ -28,7 +28,7 @@ The Next.js frontend calls a versioned FastAPI API. SQLAlchemy services own fore
 | Area | Where to look |
 | --- | --- |
 | Code quality | [Backend services](backend/app) and [architecture and model assumptions](docs/ARCHITECTURE.md) |
-| Security | [Server-side authorization](backend/app/auth.py), [transactional inventory operations](backend/app/operations.py), and [API tests](backend/tests/test_api.py) |
+| Security | [Browser sessions and authorization](backend/app/auth.py), [transactional inventory operations](backend/app/operations.py), and [API tests](backend/tests/test_api.py) |
 | Efficiency | [Measured latency and optimization](docs/VERIFICATION.md) |
 | Testing | [CI workflow](.github/workflows/ci.yml), [backend tests](backend/tests), and [Playwright walkthrough](frontend/tests/demo.spec.ts) |
 | Accessibility | Keyboard navigation, labeled inputs, semantic tables, reduced-motion support, and responsive light and dark views |
@@ -67,6 +67,8 @@ npm run dev
 ```
 
 SQLite lives at `backend/mediflow.db` by default. Set `DATABASE_URL` before bootstrapping to use another database. The seed creates 25 fictional facilities, 100 medicine SKUs, 20 suppliers, 365 days of demand and consumption per stocked position, transportation routes, batch inventory, inventory movements, and historical and confirmed purchase orders.
+
+Use the same hostname for the local UI and API, such as `localhost` on both ports, so the browser can send the session cookie. Hosted mode uses the Vercel HTTPS rewrite described in the deployment guide.
 
 ## Walk through the demo
 

@@ -7,20 +7,20 @@ import { Button } from "./ui/button";
 import { request, type Job, type User } from "@/lib/api";
 
 export { Button, cn };
-export const WorkspaceContext = createContext<{ token: string; user: User; toast: (message: string, error?: boolean) => void } | null>(null);
+export const WorkspaceContext = createContext<{ user: User; toast: (message: string, error?: boolean) => void } | null>(null);
 export function useWorkspace() {
   const value = useContext(WorkspaceContext);
   if (!value) throw new Error("Workspace context is required");
   return value;
 }
 export function useData<T>(path: string | null) {
-  const { token } = useWorkspace();
-  return useQuery({ queryKey: [path, token], queryFn: () => request<T>(path!, token), enabled: !!path, staleTime: 20000 });
+  const { user } = useWorkspace();
+  return useQuery({ queryKey: [path, user.id], queryFn: () => request<T>(path!), enabled: !!path, staleTime: 20000 });
 }
-export async function waitForJob(id: string, token: string) {
+export async function waitForJob(id: string) {
   for (let i = 0; i < 380; i++) {
     await new Promise(resolve => setTimeout(resolve, 900));
-    const job = await request<Job>("/jobs/" + id, token);
+    const job = await request<Job>("/jobs/" + id);
     if (job.status === "completed") return job.result;
     if (job.status === "failed") throw new Error(job.message ?? "Job failed");
   }
