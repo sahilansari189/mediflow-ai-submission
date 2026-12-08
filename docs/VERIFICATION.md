@@ -16,7 +16,7 @@ The backend suite covers model comparison, FEFO, protected surplus, route constr
 
 The Docker browser smoke test signed in to the Compose deployment and verified the 25-facility dashboard, 100 medicine SKUs, and the four-day Aarogyam stockout prediction.
 
-The GitHub Actions browser job pins Ubuntu 24.04 to match the Chromium dependencies provided by Playwright 1.58.2. The backend jobs use the current GitHub Ubuntu image.
+The GitHub Actions browser job uses the Google Chrome bundled with the Ubuntu 24.04 runner. Playwright selects the stable Chrome channel through `PW_BROWSER_CHANNEL`. The backend jobs use the current GitHub Ubuntu image.
 
 GitHub Actions checks both dependency lockfiles for published advisories using pip-audit and npm audit. The Python audit covers packages selected for the CI platform. The npm check fails on high or critical advisories.
 
