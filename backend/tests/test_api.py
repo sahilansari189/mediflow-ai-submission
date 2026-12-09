@@ -108,6 +108,10 @@ def test_transfer_reserves_once_dispatches_receives_and_recalculates(api):
 
 def test_simulation_isolation_and_grounded_copilot(api, monkeypatch):
     auth = login(api)
+    unavailable_facility = api.post(
+        endpoint("/simulation/run"), headers=auth, json={"scenario": "near_expiry", "facility_id": 999999}
+    )
+    assert unavailable_facility.status_code == 404
     with Session() as db:
         before = db.scalar(select(func.sum(Batch.quantity)))
         expiring = db.scalar(select(func.min(Batch.expiry_date)))
