@@ -17,10 +17,10 @@ export function useData<T>(path: string | null) {
   const { user } = useWorkspace();
   return useQuery({ queryKey: [path, user.id], queryFn: () => request<T>(path!), enabled: !!path, staleTime: 20000 });
 }
-export async function waitForJob(id: string) {
+export async function waitForJob<T = unknown>(id: string) {
   for (let i = 0; i < 380; i++) {
     await new Promise(resolve => setTimeout(resolve, 900));
-    const job = await request<Job>("/jobs/" + id);
+    const job = await request<Job<T>>("/jobs/" + id);
     if (job.status === "completed") return job.result;
     if (job.status === "failed") throw new Error(job.message ?? "Job failed");
   }

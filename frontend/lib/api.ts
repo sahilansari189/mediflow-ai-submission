@@ -4,13 +4,7 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL || `http://${localHost}:8
 export type Row = Record<string, any>;
 export type Page<T = Row> = { items: T[]; total: number; limit: number; offset: number };
 export type User = { id: number; name: string; email: string; role: string; facility_id: number | null };
-export type Job = { id: string; status: string; message?: string; result?: Row };
-export type Facility = { id: number; name: string; facility_type: string; address: string; latitude: number; longitude: number; risk_level: string; surplus: number; at_risk: number };
-export type Overview = {
-  date: string; kpis: Record<string, number>; health: number | null; health_formula: string;
-  distribution: { name: string; value: number }[]; facilities: Facility[];
-  demand: Row[]; inventory: Row[]; expiry_timeline: Row[]; priority: Row[]; recommendations: Row[];
-};
+export type Job<T = unknown> = { id: string; status: string; message?: string; result?: T };
 
 export function params(values: Record<string, string | number | undefined | null>) {
   const query = new URLSearchParams();

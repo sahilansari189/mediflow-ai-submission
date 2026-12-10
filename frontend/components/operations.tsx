@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Download, RefreshCw, Truck, Upload, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { dayLabel, download, inr, num, params, request, title, type Facility, type Job, type Overview, type Page, type Row } from "@/lib/api";
+import { dayLabel, download, inr, num, params, request, title, type Job, type Page, type Row } from "@/lib/api";
+import type { ConsumptionRecord, DemandPoint, Facility, ForecastSeries, Overview, StockoutDetail, TransferDetail } from "@/lib/api-types";
 import { ExpiryBars, Timeline } from "./charts";
 import { Badge, Busy, Button, Empty, ErrorState, Field, Loading, Pager, Panel, Table, useData, useWorkspace, waitForJob, type Column } from "./ui";
 
@@ -138,7 +139,7 @@ export function Inventory() {
   const canWrite = ["network_admin", "inventory_manager", "facility_manager"].includes(user.role);
   const categories = [...new Set<string>(filters.medicineQuery.data?.items.map(r => r.category) ?? [])].sort();
   const query = params({ facility_id: filters.facility, medicine_id: filters.medicine, search, category, status, expiry_days: days });
-  const history = useData<{history: Row[]}>(selected ? "/forecasts" + params({ facility_id: selected.facility_id, medicine_id: selected.medicine_id, horizon: 7 }) : null);
+  const history = useData<{ history: ConsumptionRecord[] }>(selected ? "/forecasts" + params({ facility_id: selected.facility_id, medicine_id: selected.medicine_id, horizon: 7 }) : null);
   const transactions = useData<Page>(selected ? "/inventory/transactions" + params({ batch_id: selected.id, facility_id: selected.facility_id, limit: 5 }) : null);
   async function upload(file?: File) {
     if (!file) return;
@@ -197,14 +198,14 @@ export function Predictions() {
   const [page, setPage] = useState(0);
   const path = params({ facility_id: filters.facility, medicine_id: filters.medicine });
   const pair = !!filters.facility && !!filters.medicine;
-  const details = useData<Page>(pair ? "/predictions/stockouts" + path : null);
-  const series = useData<{items: Row[]; history: Row[]; interval_basis: string}>(pair ? "/forecasts" + params({
+  const details = useData<Page<StockoutDetail>>(pair ? "/predictions/stockouts" + path : null);
+  const series = useData<ForecastSeries>(pair ? "/forecasts" + params({
     facility_id: filters.facility, medicine_id: filters.medicine, horizon, model,
   }) : null);
   const accuracy = useData<Page>(pair ? "/forecasts/accuracy" + path : null);
   const item = details.data?.items[0];
   const canRun = ["network_admin", "supply_chain_analyst", "facility_manager"].includes(user.role);
-  const rows = series.data ? [...series.data.history.slice(-35).map(row => ({ date: row.consumption_date, historical: row.demand_quantity })),
+  const rows: DemandPoint[] = series.data ? [...series.data.history.slice(-35).map(row => ({ date: row.consumption_date, historical: row.demand_quantity })),
     ...series.data.items.map(row => ({ date: row.forecast_date, forecast: row.predicted_demand, lower_bound: row.lower_bound, upper_bound: row.upper_bound }))] : [];
   return <>
     <Panel title="Stockout watchlist" subtitle="Projected shortages from stored demand forecasts and batch-level FEFO"
@@ -258,7 +259,7 @@ export function Redistribution() {
   const [busy, setBusy] = useState("");
   const { user, toast } = useWorkspace();
   const cache = useQueryClient();
-  const query = useData<Row>(selected ? `/redistribution/proposals/${selected}` : null);
+  const query = useData<TransferDetail>(selected ? `/redistribution/proposals/${selected}` : null);
   const r = query.data;
   const evidence = r?.evidence;
   const canChange = user.role === "network_admin" || user.role === "facility_manager" && r?.source_facility_id === user.facility_id;
@@ -266,13 +267,13 @@ export function Redistribution() {
     if (!r) return;
     setBusy(action);
     try {
-      const updated = await request<Row>(`/redistribution/proposals/${r.id}/${action}`, "POST");
+      const updated = await request<TransferDetail>(`/redistribution/proposals/${r.id}/${action}`, "POST");
       cache.setQueryData([`/redistribution/proposals/${r.id}`, user.id], updated);
       await cache.invalidateQueries();
       toast(`Transfer ${title(updated.status).toLowerCase()}`);
     } catch (error) { toast((error as Error).message, true); } finally { setBusy(""); }
   }
-  const timeline = evidence?.before_timeline.map((point: Row, idx: number) => ({
+  const timeline = evidence?.before_timeline.map((point, idx) => ({
     date: point.date, before: point.inventory, after: evidence.after_timeline[idx]?.inventory,
   })) ?? [];
   return <>
@@ -286,7 +287,7 @@ export function Redistribution() {
       <DataTable path={"/redistribution/proposals" + params({ facility_id: filters.facility, medicine_id: filters.medicine, status })}
         columns={redistributionColumns} page={page} setPage={setPage} onRow={row => setSelected(row.id)} selected={selected}/>
     </Panel>
-    {selected && (query.isPending ? <Loading/> : query.error ? <ErrorState error={query.error}/> : r && <Panel title={`Transfer #${r.id} · ${evidence.medicine}`}
+    {selected && (query.isPending ? <Loading/> : query.error ? <ErrorState error={query.error}/> : r && evidence && <Panel title={`Transfer #${r.id} · ${evidence.medicine}`}
       subtitle={`${evidence.source} → ${evidence.destination}`} action={<Badge tone={r.status}>{title(r.status)}</Badge>}>
       <div className="proposal-detail"><p>{r.explanation}</p>
         <div className="detail-stats"><span>Transfer units<strong>{num(r.quantity)}</strong></span><span>Travel<strong>{num(evidence.distance_km, 1)} km</strong></span>

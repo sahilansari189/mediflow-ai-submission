@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { type Facility, type Row } from "@/lib/api";
+import type { Facility, TransferRoute } from "@/lib/api-types";
 import { riskColors } from "./charts";
 
 export default function NetworkMap({ facilities, routes, selected, select, height = 465 }: {
-  facilities: Facility[]; routes: Row[]; selected?: number; select: (id: number) => void; height?: number;
+  facilities: Facility[]; routes: TransferRoute[]; selected?: number; select: (id: number) => void; height?: number;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);

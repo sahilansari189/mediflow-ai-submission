@@ -1,13 +1,17 @@
 "use client";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { dayLabel, num, type Row } from "@/lib/api";
+import { dayLabel, num } from "@/lib/api";
+import type { CountBucket, InventoryPoint } from "@/lib/api-types";
 import { Empty } from "./ui";
 
 export const riskColors: Record<string, string> = { Critical: "#df5c61", High: "#e78955", Medium: "#e9b95d", Low: "#75aaa0", Healthy: "#25a891" };
 const palette = { emerald: "#0fa58d", teal: "#62bfc0", slate: "#8394ad", red: "#e16d65" };
-type Series = { key: string; label: string; color?: string; dash?: boolean };
+type TimelinePoint = { date: string; lower_bound?: number | null; upper_bound?: number | null };
+type Series<T> = { key: Exclude<Extract<keyof T, string>, keyof TimelinePoint>; label: string; color?: string; dash?: boolean };
 
-export function Timeline({ rows, series, range, height = 248 }: { rows: Row[]; series: Series[]; range?: boolean; height?: number }) {
+export function Timeline<T extends TimelinePoint>({ rows, series, range, height = 248 }: {
+  rows: T[]; series: Series<NoInfer<T>>[]; range?: boolean; height?: number;
+}) {
   if (!rows.length) return <Empty message="There is no time series for this selection." />;
   const data = range ? rows.map(row => ({ ...row, range: row.lower_bound == null ? null : [row.lower_bound, row.upper_bound] })) : rows;
   return <div className="chart" style={{ height }} role="img" aria-label={series.map(item => item.label).join(", ") + " by date"}>
@@ -25,7 +29,7 @@ export function Timeline({ rows, series, range, height = 248 }: { rows: Row[]; s
     </ResponsiveContainer>
   </div>;
 }
-export function InventoryArea({ rows }: { rows: Row[] }) {
+export function InventoryArea({ rows }: { rows: InventoryPoint[] }) {
   if (!rows.length) return <Empty />;
   return <div className="chart" style={{ height: 220 }} role="img" aria-label="Projected network stock">
     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 500, height: 220 }}>
@@ -38,7 +42,7 @@ export function InventoryArea({ rows }: { rows: Row[] }) {
     </ResponsiveContainer>
   </div>;
 }
-export function RiskDonut({ rows }: { rows: {name: string; value: number}[] }) {
+export function RiskDonut({ rows }: { rows: CountBucket[] }) {
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   return <div className="risk-body"><div className="donut" role="img" aria-label="Stockout risk distribution">
     {total > 0 && <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 190, height: 190 }}>
@@ -49,7 +53,7 @@ export function RiskDonut({ rows }: { rows: {name: string; value: number}[] }) {
     <div className="donut-label"><strong>{num(total)}</strong><span>SKU positions</span></div>
   </div><div className="risk-legend">{rows.map(row => <div key={row.name}><span><i style={{ background: riskColors[row.name] }}/>{row.name}</span><strong>{num(row.value)}</strong></div>)}</div></div>;
 }
-export function ExpiryBars({ rows }: { rows: Row[] }) {
+export function ExpiryBars({ rows }: { rows: CountBucket[] }) {
   return <div className="chart" style={{ height: 220 }} role="img" aria-label="Expiry exposures by week">
     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 500, height: 220 }}><BarChart data={rows} margin={{ top: 8, left: -12, right: 8 }}>
     <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />

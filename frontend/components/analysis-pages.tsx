@@ -5,17 +5,18 @@ import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, FlaskConical, MapPin, Play, Printer, Send, Settings2, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { dayLabel, inr, num, params, request, title, type Facility, type Job, type Overview, type Page, type Row } from "@/lib/api";
+import { dayLabel, inr, num, request, title, type Job, type Page, type Row } from "@/lib/api";
+import type { Facility, NetworkGraph, SimulationControls, SimulationMetrics, SimulationPreset, SimulationResult, SimulationSummary, TransferRoute } from "@/lib/api-types";
 import { Timeline, riskColors } from "./charts";
 import { accuracyColumns, DataTable, DownloadButton, expiryColumns, inventoryColumns, procurementColumns, redistributionColumns, Select, stockoutColumns } from "./operations";
-import { Badge, Busy, Button, Empty, ErrorState, Field, Loading, Panel, Table, useData, useWorkspace, waitForJob, type Column } from "./ui";
+import { Badge, Busy, Button, ErrorState, Field, Loading, Panel, Table, useData, useWorkspace, waitForJob, type Column } from "./ui";
 
 const Map = dynamic(() => import("./map"), { ssr: false, loading: () => <Loading /> });
-const NO_ROUTES: Row[] = [];
+const NO_ROUTES: TransferRoute[] = [];
 export function Network() {
   const search = useSearchParams();
   const [selected, setSelected] = useState(Number(search.get("facility_id")) || undefined);
-  const graph = useData<{ facilities: Facility[]; proposals: Row[] }>("/network/graph");
+  const graph = useData<NetworkGraph>("/network/graph");
   const selection = graph.data?.facilities.find(f => f.id === selected);
   const inv = useData<Page>(selection ? `/facilities/${selection.id}/inventory?limit=5` : null);
   const risk = useData<Page>(selection ? `/facilities/${selection.id}/risk?limit=5` : null);
@@ -23,11 +24,18 @@ export function Network() {
   const transfers = useData<Page>(selection ? `/redistribution/proposals?facility_id=${selection.id}&limit=5` : null);
   if (graph.isPending) return <Loading/>;
   if (graph.error) return <ErrorState error={graph.error}/>;
+  const { facilities, proposals } = graph.data;
+  const linkedTables = [
+    { label: "Batch inventory", href: "/inventory", rows: inv.data?.items, columns: inventoryColumns },
+    { label: "Stockout risks", href: "/predictions", rows: risk.data?.items, columns: stockoutColumns },
+    { label: "Expiry risks", href: "/expiry", rows: expiry.data?.items, columns: expiryColumns },
+    { label: "Transfer proposals", href: "/redistribution", rows: transfers.data?.items, columns: redistributionColumns },
+  ];
   return <>
     <Panel title="Healthcare network" subtitle="Synthetic facility locations and estimated transfer routes" action={<Badge tone="healthy">Simulation data</Badge>}>
       <div className="map-layout">
-        <Map facilities={graph.data!.facilities} routes={graph.data!.proposals} selected={selection?.id} select={setSelected}/>
-        <div className="facility-list">{graph.data!.facilities.map(f => <button key={f.id} className={f.id === selection?.id ? "active" : ""} onClick={() => setSelected(f.id)}>
+        <Map facilities={facilities} routes={proposals} selected={selection?.id} select={setSelected}/>
+        <div className="facility-list">{facilities.map(f => <button key={f.id} className={f.id === selection?.id ? "active" : ""} onClick={() => setSelected(f.id)}>
           <MapPin size={16} style={{ color: riskColors[f.risk_level] }}/><span><strong>{f.name}</strong><small>{f.facility_type}</small></span>
         </button>)}</div>
       </div>
@@ -37,11 +45,9 @@ export function Network() {
     {selection && <Panel title={selection.name} subtitle={selection.address} action={<Badge tone={selection.risk_level}>{selection.risk_level}</Badge>}>
       <div className="detail-stats"><span>Facility type<strong>{selection.facility_type}</strong></span>
         <span>High-risk SKU positions<strong>{num(selection.at_risk)}</strong></span><span>Eligible surplus<strong>{num(selection.surplus)}</strong></span></div>
-      <div className="linked-tables">{[
-        ["Batch inventory", "/inventory", inv.data?.items, inventoryColumns], ["Stockout risks", "/predictions", risk.data?.items, stockoutColumns],
-        ["Expiry risks", "/expiry", expiry.data?.items, expiryColumns], ["Transfer proposals", "/redistribution", transfers.data?.items, redistributionColumns],
-      ].map(([label, href, rows, columns]) => <div key={String(label)}><h3>{String(label)} <Link className="text-link" href={`${href}?facility_id=${selection.id}`}>View more <ArrowRight size={14}/></Link></h3>
-        <Table rows={rows as Row[] ?? []} columns={columns as Column<Row>[]} rowKey={r => r.id}/></div>)}</div>
+      <div className="linked-tables">{linkedTables.map(({ label, href, rows, columns }) => <div key={label}>
+        <h3>{label} <Link className="text-link" href={`${href}?facility_id=${selection.id}`}>View more <ArrowRight size={14}/></Link></h3>
+        <Table rows={rows ?? []} columns={columns} rowKey={r => r.id}/></div>)}</div>
     </Panel>}
   </>;
 }
@@ -96,12 +102,12 @@ export function Copilot() {
   </Panel>;
 }
 
-const scenarioMetrics = [
+const scenarioMetrics: [keyof SimulationMetrics, string][] = [
   ["projected_stockouts", "Projected stockouts"], ["stockout_days", "Stockout days"], ["demand_fulfillment", "Demand fulfillment"],
   ["expiry_wastage", "Expiry wastage (units)"], ["procurement_expenditure", "Procurement expenditure"], ["transportation_expenditure", "Transportation expenditure"],
   ["emergency_procurement_units", "Emergency procurement units"], ["inventory_utilization", "Inventory utilization"],
 ];
-const controlDefaults: Record<string, number> = {
+const controlDefaults: SimulationControls = {
   demand_increase: 30, supplier_delay: 0, transport_cost_percent: 100, budget_percent: 100, inventory_percent: 100, duration: 30, capacity_percent: 100, safety_days: 4,
 };
 const controls = [
@@ -109,7 +115,7 @@ const controls = [
   ["transport_cost_percent", "Transportation cost", 10, 500, "%"], ["budget_percent", "Procurement budget", 0, 200, "%"],
   ["inventory_percent", "Available inventory", 0, 200, "%"], ["duration", "Duration", 7, 60, " days"],
   ["capacity_percent", "Transportation capacity", 0, 200, "%"], ["safety_days", "Safety stock coverage", 0, 30, " days"],
-] as const;
+] as const satisfies ReadonlyArray<readonly [keyof SimulationControls, string, number, number, string]>;
 
 export function SimulationLab() {
   const { user, toast } = useWorkspace();
@@ -120,27 +126,29 @@ export function SimulationLab() {
   const [timelineFacility, setTimelineFacility] = useState("");
   const [id, setId] = useState<number>();
   const [busy, setBusy] = useState(false);
-  const scenarios = useData<{items: {id: string; name: string; defaults: Row}[]}>("/simulation/scenarios");
-  const history = useData<Page>("/simulation/history");
+  const scenarios = useData<{ items: SimulationPreset[] }>("/simulation/scenarios");
+  const history = useData<Page<SimulationSummary>>("/simulation/history");
   const facilities = useData<{items: Facility[]}>("/facilities");
-  const result = useData<Row>(id ? `/simulation/results/${id}` : null);
+  const result = useData<SimulationResult>(id ? `/simulation/results/${id}` : null);
   const allowed = !user.facility_id && ["network_admin", "supply_chain_analyst"].includes(user.role);
   async function start() {
     setBusy(true);
     try {
       const job = await request<Job>("/simulation/run", "POST", { scenario: preset, ...values, facility_id: facility ? Number(facility) : null });
-      const data = await waitForJob(job.id);
+      const data = await waitForJob<{ result_id: number }>(job.id);
       setId(data?.result_id);
       await cache.invalidateQueries({ queryKey: ["/simulation/history"] });
       toast("Simulation completed");
     } catch (error) { toast((error as Error).message, true); } finally { setBusy(false); }
   }
   const record = result.data, base = record?.baseline_results, improved = record?.optimized_results;
-  const focusBase = base?.facility_timelines.find((item: Row) => String(item.id) === timelineFacility);
-  const focusImproved = improved?.facility_timelines.find((item: Row) => String(item.id) === timelineFacility);
-  const rows = base?.timeline.map((p: Row, i: number) => ({
-    date: p.date, baseline: focusBase?.inventory[i] ?? p.inventory, optimized: focusImproved?.inventory[i] ?? improved.timeline[i].inventory,
-  })) ?? [];
+  const focusBase = base?.facility_timelines.find(item => String(item.id) === timelineFacility);
+  const focusImproved = improved?.facility_timelines.find(item => String(item.id) === timelineFacility);
+  const rows = base && improved ? base.timeline.map((point, i) => ({
+    date: point.date,
+    baseline: focusBase?.inventory[i] ?? point.inventory,
+    optimized: focusImproved?.inventory[i] ?? improved.timeline[i]?.inventory,
+  })) : [];
   return <>
     <Panel title="Configure a scenario" subtitle="Model a hypothetical disruption with isolated inventory"
       action={<Button variant="primary" disabled={busy || !allowed} onClick={() => void start()}><Busy busy={busy}>{!busy && <Play size={16}/>} {busy ? "Running simulation…" : "Run simulation"}</Busy></Button>}>
@@ -160,7 +168,7 @@ export function SimulationLab() {
         <input type="range" min={min} max={max} value={values[key]} onChange={e => setValues({ ...values, [key]: Number(e.target.value) })}/>
       </label>)}</div>
     </Panel>
-    {id && (result.isPending ? <Loading/> : result.error ? <ErrorState error={result.error}/> : record && <>
+    {id && (result.isPending ? <Loading/> : result.error ? <ErrorState error={result.error}/> : record && base && improved && <>
       <Panel title={record.scenario_name + " · estimated outcomes"} subtitle={`Simulated over ${record.scenario_parameters.duration} days under identical demand`}
         action={<DownloadButton kind="simulation" simulation={id}/>}>
         <div className="summary-strip inset"><div><small>Projected stockouts prevented</small><strong>{num(base.projected_stockouts - improved.projected_stockouts)}</strong></div>
@@ -176,7 +184,7 @@ export function SimulationLab() {
         ]}/>
       </Panel>
       <Panel title="Inventory timeline" subtitle="Baseline and optimized stock, in units" action={<Select label="Facility" value={timelineFacility} onChange={setTimelineFacility} anyLabel="Whole network"
-        options={base.facility_timelines.map((f: Row) => ({ value: String(f.id), label: f.name }))}/>}>
+        options={base.facility_timelines.map(f => ({ value: String(f.id), label: f.name }))}/>}>
         <Timeline rows={rows} series={[{ key: "baseline", label: "Without interventions", color: "#8394ad" }, { key: "optimized", label: "With interventions", color: "#0fa58d" }]}/>
       </Panel>
       {!!facilities.data?.items.length && <Panel title="Scenario geography" subtitle="Synthetic locations within this account's scope">

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Boxes, Building2, CircleAlert, Clock3, FlaskConical, PackageCheck, PackageOpen, ShoppingCart, TriangleAlert, Truck } from "lucide-react";
-import { dayLabel, inr, num, type Overview, type Row } from "@/lib/api";
+import { Activity, ArrowRight, ArrowUpRight, Boxes, Building2, CircleAlert, Clock3, FlaskConical, PackageCheck, PackageOpen, ShoppingCart, TriangleAlert, Truck } from "lucide-react";
+import { dayLabel, inr, num } from "@/lib/api";
+import type { Overview } from "@/lib/api-types";
 import { Badge, ErrorState, Loading, Panel, Table, useData } from "./ui";
 import { ExpiryBars, InventoryArea, RiskDonut, Timeline, riskColors } from "./charts";
 
@@ -15,7 +16,7 @@ const metrics = [
   { key: "pending_proposals", label: "Pending transfers", icon: Truck, color: "blue", path: "/redistribution", foot: "Awaiting approval" },
   { key: "avoidable_wastage", label: "Avoidable wastage", icon: PackageCheck, color: "teal", path: "/expiry", foot: "Estimated value" },
   { key: "procurement", label: "Recommended spend", icon: ShoppingCart, color: "blue", path: "/procurement", foot: "Within configured budget" },
-];
+] as const;
 
 export function Dashboard() {
   const query = useData<Overview>("/dashboard/overview");
@@ -55,7 +56,7 @@ export function Dashboard() {
       <Panel title="Upcoming expiry" subtitle="Projected unused units by week" action={<Link className="text-link" href="/expiry">Batches <ArrowUpRight size={13}/></Link>}><ExpiryBars rows={data.expiry_timeline}/></Panel>
     </div>
     <Panel title="Priority alerts" subtitle="Critical and high-risk stock positions" action={<Link className="text-link" href="/predictions">View predictions <ArrowRight size={14}/></Link>}>
-      <Table<Row> rows={data.priority} rowKey={r => r.id} columns={[
+      <Table rows={data.priority} rowKey={r => r.id} columns={[
         { label: "Facility", render: r => <strong>{r.evidence.facility}</strong> }, { label: "Medicine", render: r => r.evidence.medicine },
         { label: "Risk", render: r => <Badge tone={r.risk_level}>{r.risk_level}</Badge> },
         { label: "Stockout date", render: r => dayLabel(r.predicted_stockout_date) },
