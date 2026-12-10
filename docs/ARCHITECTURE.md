@@ -4,8 +4,6 @@
 
 The Next.js App Router UI uses TanStack Query for authenticated reads and job status, Recharts for time series, and Leaflet for estimated network routes. The database is authoritative for all figures. The API reloads permissions and facility assignments from the database for each authenticated request.
 
-The [API router](../backend/app/api.py) registers domain routers for sessions, network and inventory, demand and risk, transfer and procurement planning, analysis and reports, and administration. The [operations service](../backend/app/operations.py) owns transfer transitions and their planning refresh. The API commits the changes together and invalidates the dashboard cache after a successful commit.
-
 The browser receives an HttpOnly, SameSite=Strict session cookie. Hosted mode also requires HTTPS and uses a host-only cookie with the `__Host-` prefix. Session creation, sign-out, and cookie-authenticated writes require the MediFlow request header. Cross-origin browser requests are limited to explicitly configured origins. API clients can use a bearer token issued by `/api/v1/auth/login`. Demo runs use a generated signing key when no dedicated key is configured.
 
 The API caps request bodies at 8 MiB before JSON parsing. Database diagnostics omit bound parameter values. The frontend sets framing, content-type, referrer, and browser permission headers.

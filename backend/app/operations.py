@@ -210,29 +210,3 @@ def transition(db, user, proposal_id, action):
     record(db, user, action, "proposal", proposal.id, {"status": old}, {"status": target, "quantity": proposal.quantity})
     db.flush()
     return proposal
-
-
-def apply_transfer_action(db, user, proposal_id, action):
-    acquire_write_lock(db)
-    proposal = require(db, Proposal, proposal_id)
-    proposal_scope(user, proposal)
-    prior_status = proposal.status
-
-    if action == "simulate-completion":
-        remaining_steps = {
-            "approved": ("dispatch", "receive", "complete"),
-            "dispatched": ("receive", "complete"),
-            "received": ("complete",),
-            "completed": (),
-        }
-        if prior_status not in remaining_steps:
-            raise HTTPException(409, "Approve the transfer before simulated completion")
-        for step in remaining_steps[prior_status]:
-            proposal = transition(db, user, proposal_id, step)
-    else:
-        proposal = transition(db, user, proposal_id, action)
-
-    changed = proposal.status != prior_status
-    if changed:
-        refresh(db, reoptimize=proposal.status == "completed")
-    return proposal, changed
